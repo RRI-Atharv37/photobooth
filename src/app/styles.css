@@ -139,3 +139,159 @@ h1 {
   white-space: pre;
   pointer-events: none;
 }
+
+.booth-hud {
+  position: absolute;
+  right: 0;
+  bottom: 1.5rem;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.booth-hud__note {
+  margin: 0;
+  color: var(--paper);
+}
+
+.booth-hud__choices {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.booth-hud__choice {
+  padding: 0.5rem 0.9rem;
+  border: 2px solid var(--paper);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+
+.booth-hud__choice[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.booth-hud__choice:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.countdown {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--paper);
+  text-shadow: 0 2px 16px rgb(0 0 0 / 60%);
+  pointer-events: none;
+}
+
+.countdown__shot {
+  position: absolute;
+  top: 1.5rem;
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.countdown__number {
+  margin: 0;
+  font-size: min(40vw, 20rem);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.flash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 900 ms: 40 ms rise, 560 ms hold, 300 ms ease-out fall. */
+.flash-overlay--full {
+  animation: flash-full 900ms linear forwards;
+}
+
+@keyframes flash-full {
+  0% {
+    opacity: 0;
+  }
+  4.44% {
+    opacity: 1;
+  }
+  66.67% {
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.flash-overlay--blink {
+  animation: flash-blink 120ms linear forwards;
+}
+
+@keyframes flash-blink {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-overlay--full {
+    animation-name: flash-full-reduced;
+    animation-duration: 720ms;
+  }
+}
+
+@keyframes flash-full-reduced {
+  0% {
+    opacity: 0;
+  }
+  5.56% {
+    opacity: 1;
+  }
+  83.33% {
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.review__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+  margin-block: 1.5rem;
+}
+
+.review__slot {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  background: var(--ink);
+}
+
+.review__slot:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}

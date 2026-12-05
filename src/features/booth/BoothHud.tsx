@@ -1,0 +1,46 @@
+import { settings } from '../../app/stores';
+import { Button } from '../common/Button';
+import { cancelShoot, shoot } from './shootSession';
+
+interface BoothHudProps {
+  onStart: () => void;
+}
+
+const COUNTDOWN_CHOICES = [3, 5] as const;
+
+export function BoothHud({ onStart }: BoothHudProps) {
+  const { phase } = shoot.value;
+  const running = phase === 'countdown' || phase === 'capturing' || phase === 'scoring';
+
+  if (running) {
+    return (
+      <div class="booth-hud">
+        <Button variant="ghost" onClick={cancelShoot}>
+          Cancel
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div class="booth-hud">
+      {phase === 'error' && <p class="booth-hud__note">That shoot failed. Try again.</p>}
+      <div class="booth-hud__choices" role="group" aria-label="Countdown length">
+        {COUNTDOWN_CHOICES.map((sec) => (
+          <button
+            key={sec}
+            type="button"
+            class="booth-hud__choice"
+            aria-pressed={settings.value.countdownSec === sec}
+            onClick={() => {
+              settings.value = { ...settings.value, countdownSec: sec };
+            }}
+          >
+            {sec} s
+          </button>
+        ))}
+      </div>
+      <Button onClick={onStart}>Start</Button>
+    </div>
+  );
+}

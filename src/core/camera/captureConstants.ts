@@ -1,0 +1,10 @@
+export const CLIP_FPS = 15,
+  CLIP_BEFORE_MS = 800,
+  CLIP_AFTER_MS = 800;
+export const CLIP_LONG_EDGE = 640,
+  BUFFER_SPAN_MS = 2000;
+export const BURST_SIZE = 8,
+  BURST_INTERVAL_MS = 70,
+  BURST_START_DELAY_MS = 100;
+export const THUMB_LONG_EDGE = 320,
+  BURST_JPEG_QUALITY = 0.92;
