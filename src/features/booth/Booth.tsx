@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
-import { settings } from '../../app/stores';
 import { CaptureEncoder } from '../../core/camera/burst';
 import { CameraOpenError, openCamera, type CameraHandle } from '../../core/camera/camera';
 import { createFrameClock, type FrameClock } from '../../core/camera/frameClock';
@@ -8,6 +7,7 @@ import { createRollingBuffer, type RollingBuffer } from '../../core/camera/rolli
 import { PerfHud } from '../../debug/PerfHud';
 import { ErrorScreen, type ErrorKind } from '../common/ErrorScreen';
 import { BoothHud } from './BoothHud';
+import { startPreview, type PreviewStatus } from './previewSession';
 import { Countdown } from './Countdown';
 import { FlashOverlay } from './FlashOverlay';
 import { disposeShoot, releaseCapture, shoot, startShoot } from './shootSession';
@@ -24,7 +24,9 @@ export default function Booth() {
   const [state, setState] = useState<BoothState>({ status: 'opening' });
   const [attempt, setAttempt] = useState(0);
   const [extra, setExtra] = useState<Record<string, string>>({});
+  const [glStatus, setGlStatus] = useState<PreviewStatus>('live');
   const stageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const previousPhase = useRef(shoot.peek().phase);
   const { route } = useLocation();
   const phase = shoot.value.phase;
@@ -103,17 +105,34 @@ export default function Booth() {
     };
   }, [state]);
 
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (state.status !== 'live' || canvas === null) return;
+    return startPreview(canvas, state.video, state.clock, setGlStatus);
+  }, [state]);
+
   const retry = () => {
     setAttempt((n) => n + 1);
   };
 
   return (
     <div class="booth">
-      <div
-        ref={stageRef}
-        class={settings.value.mirror ? 'booth__stage booth__stage--mirror' : 'booth__stage'}
-      />
-      {state.status === 'live' && (
+      <div ref={stageRef} class="booth__source" aria-hidden="true" />
+      <canvas key={attempt} ref={canvasRef} class="booth__canvas" />
+      {glStatus === 'restoring' && (
+        <p class="booth__notice" role="status">
+          Restoring graphics�
+        </p>
+      )}
+      {glStatus === 'unsupported' && (
+        <div class="error-screen" role="alert">
+          <p class="error-screen__message">
+            This browser can't run Photobooth's film looks (WebGL2 is unavailable). Try current
+            Chrome, Edge or Firefox.
+          </p>
+        </div>
+      )}
+      {state.status === 'live' && glStatus !== 'unsupported' && (
         <>
           <PerfHud clock={state.clock} extra={extra} />
           <Countdown />

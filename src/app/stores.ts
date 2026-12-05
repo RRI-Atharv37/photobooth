@@ -1,7 +1,9 @@
 import { effect, signal } from '@preact/signals';
+import { LOOKS } from '../core/look/looks';
+import type { LookId } from '../core/look/types';
 
 export interface Settings {
-  lookId: 'classic-bw';
+  lookId: LookId;
   templateId: 'strip-4';
   countdownSec: 3 | 5;
   flash: boolean;
@@ -9,10 +11,10 @@ export interface Settings {
   autoShutter: boolean;
 }
 
-const STORAGE_KEY = 'pb.settings.v1';
+const STORAGE_KEY = 'pb.settings.v2';
 
 const defaultSettings: Settings = {
-  lookId: 'classic-bw',
+  lookId: 'original',
   templateId: 'strip-4',
   countdownSec: 3,
   flash: true,
@@ -24,7 +26,8 @@ function isSettings(value: unknown): value is Settings {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Partial<Record<keyof Settings, unknown>>;
   return (
-    v.lookId === 'classic-bw' &&
+    typeof v.lookId === 'string' &&
+    v.lookId in LOOKS &&
     v.templateId === 'strip-4' &&
     (v.countdownSec === 3 || v.countdownSec === 5) &&
     typeof v.flash === 'boolean' &&

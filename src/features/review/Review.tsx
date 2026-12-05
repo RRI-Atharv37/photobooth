@@ -1,13 +1,23 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
+import { settings } from '../../app/stores';
 import { CLIP_FPS } from '../../core/camera/captureConstants';
+import { LOOKS } from '../../core/look/looks';
 import { Button } from '../common/Button';
 import { disposeShoot, shoot, type SlotCapture } from '../booth/shootSession';
+import { renderLookThumbs } from './lookThumbs';
 
-function SlotPreview({ slot, label }: { slot: SlotCapture; label: string }) {
+function SlotPreview({
+  slot,
+  thumb,
+  label,
+}: {
+  slot: SlotCapture;
+  thumb: ImageBitmap | undefined;
+  label: string;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const timerRef = useRef(0);
-  const thumb = slot.burst[slot.selectedIndex]?.thumb;
 
   const drawThumb = () => {
     const ctx = canvasRef.current?.getContext('2d');
@@ -67,6 +77,37 @@ export function Review() {
 
   useEffect(() => disposeShoot, []);
 
+  const [thumbs, setThumbs] = useState<ImageBitmap[]>([]);
+  const shown = useRef<ImageBitmap[]>([]);
+  const { lookId } = settings.value;
+  const { slots } = state;
+
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    void renderLookThumbs(slots, LOOKS[lookId]).then((bitmaps) => {
+      if (cancelled) {
+        for (const bitmap of bitmaps) bitmap.close();
+        return;
+      }
+      // Old bitmaps stay open until the new set is ready so a hover redraw never hits a closed one.
+      for (const bitmap of shown.current) bitmap.close();
+      shown.current = bitmaps;
+      setThumbs(bitmaps);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, slots, lookId]);
+
+  useEffect(
+    () => () => {
+      for (const bitmap of shown.current) bitmap.close();
+      shown.current = [];
+    },
+    [],
+  );
+
   if (!ready) return null;
 
   const shootAgain = () => {
@@ -81,8 +122,24 @@ export function Review() {
           <SlotPreview
             key={i}
             slot={slot}
+            thumb={thumbs[i]}
             label={`Shot ${String(i + 1)}, hover to play the clip`}
           />
+        ))}
+      </div>
+      <div class="review__looks" role="group" aria-label="Look">
+        {Object.values(LOOKS).map((look) => (
+          <button
+            key={look.id}
+            type="button"
+            class="review__look"
+            aria-pressed={lookId === look.id}
+            onClick={() => {
+              settings.value = { ...settings.value, lookId: look.id };
+            }}
+          >
+            {look.name}
+          </button>
         ))}
       </div>
       <Button onClick={shootAgain}>Shoot again</Button>
