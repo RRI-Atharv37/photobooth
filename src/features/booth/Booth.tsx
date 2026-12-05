@@ -7,7 +7,7 @@ import { createRollingBuffer, type RollingBuffer } from '../../core/camera/rolli
 import { PerfHud } from '../../debug/PerfHud';
 import { ErrorScreen, type ErrorKind } from '../common/ErrorScreen';
 import { BoothHud } from './BoothHud';
-import { startPreview, type PreviewStatus } from './previewSession';
+import { previewStats, startPreview, type PreviewStatus } from './previewSession';
 import { Countdown } from './Countdown';
 import { FlashOverlay } from './FlashOverlay';
 import { disposeShoot, releaseCapture, shoot, startShoot } from './shootSession';
@@ -95,7 +95,10 @@ export default function Booth() {
     if (state.status !== 'live') return;
     const { buffer } = state;
     const timer = setInterval(() => {
+      const { tier, halation } = previewStats.peek();
       setExtra({
+        tier: String(tier),
+        halation,
         buffer: `${(buffer.bytesEstimate / 1e6).toFixed(1)} MB`,
         encode: `${CaptureEncoder.meanEncodeMs().toFixed(0)} ms/frame`,
       });

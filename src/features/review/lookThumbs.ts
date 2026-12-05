@@ -3,6 +3,7 @@ import type { LookSpec } from '../../core/look/types';
 import type { SlotCapture } from '../booth/shootSession';
 
 const THUMB_WIDTH = 480;
+const THUMB_GRAIN_SEED = 1;
 
 export async function renderLookThumbs(
   slots: SlotCapture[],
@@ -25,6 +26,8 @@ export async function renderLookThumbs(
           exposureGain: 1,
           outW,
           outH,
+          grainSeed: THUMB_GRAIN_SEED,
+          quality: 'final',
         }),
       );
       decoded.close();

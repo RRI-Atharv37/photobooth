@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { settings } from '../../app/stores';
 import { CLIP_FPS } from '../../core/camera/captureConstants';
-import { LOOKS } from '../../core/look/looks';
+import { LOOK_ORDER, LOOKS } from '../../core/look/looks';
 import { Button } from '../common/Button';
 import { disposeShoot, shoot, type SlotCapture } from '../booth/shootSession';
 import { renderLookThumbs } from './lookThumbs';
@@ -128,7 +128,7 @@ export function Review() {
         ))}
       </div>
       <div class="review__looks" role="group" aria-label="Look">
-        {Object.values(LOOKS).map((look) => (
+        {LOOK_ORDER.map((id) => LOOKS[id]).map((look) => (
           <button
             key={look.id}
             type="button"

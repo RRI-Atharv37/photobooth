@@ -1,5 +1,9 @@
 import { useLocation } from 'preact-iso';
+import { settings } from '../../app/stores';
 import { Button } from '../common/Button';
+import { LookPicker } from './LookPicker';
+
+const COUNTDOWN_CHOICES = [3, 5] as const;
 
 export function Home() {
   const { route } = useLocation();
@@ -10,6 +14,22 @@ export function Home() {
       <p class="page__note">
         Your camera stays on your device. Nothing is uploaded unless you choose to share a strip.
       </p>
+      <LookPicker />
+      <div class="home__countdown" role="group" aria-label="Countdown length">
+        {COUNTDOWN_CHOICES.map((sec) => (
+          <button
+            key={sec}
+            type="button"
+            class="review__look"
+            aria-pressed={settings.value.countdownSec === sec}
+            onClick={() => {
+              settings.value = { ...settings.value, countdownSec: sec };
+            }}
+          >
+            {sec} s countdown
+          </button>
+        ))}
+      </div>
       <Button
         onClick={() => {
           route('/booth');
