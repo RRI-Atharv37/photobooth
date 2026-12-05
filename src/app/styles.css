@@ -739,3 +739,68 @@ h1 {
   padding: 0.75rem 0;
   background: var(--paper);
 }
+
+.live-player {
+  position: relative;
+  width: min(100%, calc(75vh * var(--strip-w) / var(--strip-h)), 36rem);
+  flex: none;
+}
+
+.live-player__canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--paper);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+}
+
+.live-player__status {
+  position: absolute;
+  inset: auto 0 1rem;
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.result__side {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-width: min(100%, 16rem);
+}
+
+.export-panel h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.export-panel__toggle {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.export-panel__formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.export-panel__progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.75rem;
+}
+
+.export-panel__progress progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.export-panel__message {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+}

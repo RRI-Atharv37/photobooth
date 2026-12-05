@@ -75,13 +75,64 @@ function drawCaptionsAndDate(
   }
 }
 
+interface OverLayer {
+  key: string;
+  canvas: HTMLCanvasElement;
+}
+
+let overLayer: OverLayer | null = null;
+
+function overlayKey(design: StripDesign): string {
+  const { template } = design;
+  return JSON.stringify([
+    template.id,
+    template.widthPx,
+    template.heightPx,
+    design.borderColor,
+    design.captions,
+    design.dateStamp,
+    design.dateText,
+    design.decor,
+    design.seed,
+    design.copies,
+  ]);
+}
+
+function overlayFor(design: StripDesign): HTMLCanvasElement {
+  const key = overlayKey(design);
+  if (overLayer?.key === key) return overLayer.canvas;
+  const { template } = design;
+  const canvas = overLayer?.canvas ?? document.createElement('canvas');
+  canvas.width = template.widthPx;
+  canvas.height = template.heightPx;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('2D canvas is unavailable');
+  const ink = inkFor(design.borderColor);
+  drawCaptionsAndDate(ctx, design, ink);
+  if (design.dateStamp === 'digital-orange') drawSlotDates(ctx, design);
+  drawDecor(ctx, design, ink);
+  overLayer = { key, canvas };
+  return canvas;
+}
+
+/** Index into a clip of length n for animation frame k: forward, then back without repeating the ends. */
+export function boomerangIndex(k: number, n: number): number {
+  return k < n ? k : 2 * n - 2 - k;
+}
+
+/**
+ * Renders one strip. A numeric frameIndex draws each slot from its clip (boomerang order);
+ * 'still' draws the chosen burst frame. The static text and decor layer is cached between calls.
+ */
 export async function renderStrip(
   design: StripDesign,
   slots: SlotContent[],
   renderer: LookRenderer,
+  frameIndex: number | 'still' = 'still',
+  target?: HTMLCanvasElement,
 ): Promise<HTMLCanvasElement> {
   const { template } = design;
-  const canvas = document.createElement('canvas');
+  const canvas = target ?? document.createElement('canvas');
   canvas.width = template.widthPx;
   canvas.height = template.heightPx;
   const ctx = canvas.getContext('2d');
@@ -97,12 +148,16 @@ export async function renderStrip(
     const content = slots[i];
     if (!content) continue;
     const { rect } = spec;
-    const bitmap = await renderer.renderToBitmap(content.source, {
+    const source =
+      frameIndex === 'still'
+        ? content.source
+        : (content.clip[boomerangIndex(frameIndex, content.clip.length)] ?? content.source);
+    const bitmap = await renderer.renderToBitmap(source, {
       ...content.params,
       outW: rect.w,
       outH: rect.h,
       quality: 'final',
-      grainSeed: design.seed + i * 1009,
+      grainSeed: design.seed + i * 1009 + (frameIndex === 'still' ? 0 : frameIndex * 9173),
     });
     try {
       drawSlot(ctx, design, bitmap, rect);
@@ -111,9 +166,6 @@ export async function renderStrip(
     }
   }
 
-  const ink = inkFor(design.borderColor);
-  drawCaptionsAndDate(ctx, design, ink);
-  if (design.dateStamp === 'digital-orange') drawSlotDates(ctx, design);
-  drawDecor(ctx, design, ink);
+  ctx.drawImage(overlayFor(design), 0, 0);
   return canvas;
 }

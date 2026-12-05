@@ -47,5 +47,6 @@ export interface StripDesign {
 
 export interface SlotContent {
   source: ImageBitmap;
+  clip: ImageBitmap[];
   params: Omit<RenderParams, 'outW' | 'outH' | 'quality'>;
 }

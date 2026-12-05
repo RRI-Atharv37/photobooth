@@ -6,6 +6,9 @@ import type { SlotCapture } from '../booth/shootSession';
 
 export interface StripSession {
   render: (design: StripDesign, slots: SlotCapture[]) => Promise<HTMLCanvasElement>;
+  /** Slot inputs for animated frames; the clip shares the burst's aspect, so the still's crop applies. */
+  clipContents: (design: StripDesign, slots: SlotCapture[]) => SlotContent[];
+  readonly renderer: LookRenderer;
   dispose: () => void;
 }
 
@@ -38,6 +41,7 @@ export function createStripSession(): StripSession {
       const source = await sourceFor(slot);
       contents.push({
         source,
+        clip: slot.clip.map((frame) => frame.bitmap),
         params: {
           crop: faceAwareCrop(
             slot.faces[slot.selectedIndex] ?? [],
@@ -54,7 +58,34 @@ export function createStripSession(): StripSession {
     return renderStrip(design, contents, renderer);
   }
 
+  function clipContents(design: StripDesign, slots: SlotCapture[]): SlotContent[] {
+    const contents: SlotContent[] = [];
+    for (const [i, slot] of slots.entries()) {
+      const spec = design.template.slots[i];
+      const first = slot.clip[0]?.bitmap;
+      if (!spec || !first) continue;
+      contents.push({
+        source: first,
+        clip: slot.clip.map((frame) => frame.bitmap),
+        params: {
+          crop: faceAwareCrop(
+            slot.faces[slot.selectedIndex] ?? [],
+            first.width,
+            first.height,
+            spec.rect.w / spec.rect.h,
+          ),
+          mirror: design.mirror,
+          exposureGain: 1,
+          grainSeed: design.seed + i * 1009,
+        },
+      });
+    }
+    return contents;
+  }
+
   return {
+    renderer,
+    clipContents,
     render(design, slots) {
       const next = queue.then(() => renderNow(design, slots));
       queue = next.catch(() => undefined);

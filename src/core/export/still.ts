@@ -1,4 +1,8 @@
-export function exportFilename(date: Date, kind: 'strip' | 'sheet', ext: 'png' | 'jpg'): string {
+export function exportFilename(
+  date: Date,
+  kind: 'strip' | 'sheet' | 'live',
+  ext: 'png' | 'jpg' | 'mp4' | 'webm' | 'gif' | 'webp',
+): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   const day = `${String(date.getFullYear())}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
   const time = `${pad(date.getHours())}${pad(date.getMinutes())}`;
@@ -21,6 +25,10 @@ export async function downloadCanvas(
       quality,
     );
   });
+  downloadBlob(blob, filename);
+}
+
+export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

@@ -1,18 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
-import { design as designSignal, shotAt } from '../../app/stores';
-import { downloadCanvas, exportFilename } from '../../core/export/still';
-import { renderPrintSheet } from '../../core/strip/printSheet';
+import { design as designSignal } from '../../app/stores';
 import { debugEnabled } from '../../debug/log';
 import { Button } from '../common/Button';
-import { disposeShoot, retakeIndex, shoot } from '../booth/shootSession';
+import { keepShoot, releaseShoot, retakeIndex, shoot } from '../booth/shootSession';
 import { BurstPicker } from './BurstPicker';
 import { CustomisePanel } from './CustomisePanel';
 import { createStripSession, type StripSession } from './stripSession';
 
 const RENDER_DEBOUNCE_MS = 150;
-const JPEG_STRIP_QUALITY = 0.92;
-const JPEG_SHEET_QUALITY = 0.95;
 
 export function Review() {
   const { route } = useLocation();
@@ -21,7 +17,6 @@ export function Review() {
   const ready = state.phase === 'done' && design !== null;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const stripRef = useRef<HTMLCanvasElement | null>(null);
   const sessionRef = useRef<StripSession | null>(null);
   const [rendered, setRendered] = useState(false);
   const [renderMs, setRenderMs] = useState('');
@@ -35,7 +30,7 @@ export function Review() {
     () => () => {
       sessionRef.current?.dispose();
       sessionRef.current = null;
-      if (retakeIndex.peek() === null) disposeShoot();
+      releaseShoot();
     },
     [],
   );
@@ -55,7 +50,6 @@ export function Review() {
         canvas.width = strip.width;
         canvas.height = strip.height;
         ctx.drawImage(strip, 0, 0);
-        stripRef.current = strip;
         setRendered(true);
         if (debugEnabled) setRenderMs(`Render ${(performance.now() - started).toFixed(0)} ms`);
       });
@@ -68,29 +62,6 @@ export function Review() {
 
   if (!design || !ready) return null;
   const { template } = design;
-
-  const exportStrip = (type: 'image/png' | 'image/jpeg') => {
-    const strip = stripRef.current;
-    if (!strip) return;
-    const png = type === 'image/png';
-    void downloadCanvas(
-      strip,
-      type,
-      png ? undefined : JPEG_STRIP_QUALITY,
-      exportFilename(shotAt.peek(), 'strip', png ? 'png' : 'jpg'),
-    );
-  };
-
-  const exportSheet = () => {
-    const strip = stripRef.current;
-    if (!strip) return;
-    void downloadCanvas(
-      renderPrintSheet(strip, design),
-      'image/jpeg',
-      JPEG_SHEET_QUALITY,
-      exportFilename(shotAt.peek(), 'sheet', 'jpg'),
-    );
-  };
 
   const pickFrame = (slotIndex: number, selectedIndex: number) => {
     shoot.value = {
@@ -109,7 +80,7 @@ export function Review() {
 
   return (
     <main class="page review">
-      <h1>Your strip is ready!</h1>
+      <h1>Make it yours</h1>
       <div class="review__layout">
         <div
           class="strip-preview"
@@ -158,23 +129,11 @@ export function Review() {
           class="btn"
           disabled={!rendered}
           onClick={() => {
-            exportStrip('image/png');
+            keepShoot.value = true;
+            route('/result');
           }}
         >
-          Download strip (PNG)
-        </button>
-        <button
-          type="button"
-          class="btn btn--ghost"
-          disabled={!rendered}
-          onClick={() => {
-            exportStrip('image/jpeg');
-          }}
-        >
-          JPEG
-        </button>
-        <button type="button" class="btn btn--ghost" disabled={!rendered} onClick={exportSheet}>
-          Download print sheet
+          Finish
         </button>
         <Button
           variant="ghost"

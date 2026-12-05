@@ -58,6 +58,9 @@ export const shoot = signal<ShootState>(idleState);
 /** Set by Review when it sends the user back to the booth for a single slot. */
 export const retakeIndex = signal<number | null>(null);
 
+/** Set before moving between Review and Result, which share one finished shoot. */
+export const keepShoot = signal(false);
+
 let runId = 0;
 
 function closeSlots(slots: RawCapture[]): void {
@@ -272,6 +275,13 @@ export function cancelShoot(): void {
 export function disposeShoot(): void {
   cancelShoot();
   CaptureEncoder.dispose();
+}
+
+/** Called when Review or Result unmounts; the shoot survives a retake and a hop between the two screens. */
+export function releaseShoot(): void {
+  const keep = keepShoot.peek();
+  keepShoot.value = false;
+  if (!keep && retakeIndex.peek() === null) disposeShoot();
 }
 
 /** Leaving the booth keeps a finished shoot for the review screen; anything else is discarded. */
