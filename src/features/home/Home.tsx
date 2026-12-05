@@ -1,6 +1,8 @@
+import { useEffect } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { settings } from '../../app/stores';
 import { Button } from '../common/Button';
+import { disposePerception } from '../booth/perceptionSession';
 import { LookPicker } from './LookPicker';
 import { TemplatePicker } from './TemplatePicker';
 
@@ -8,6 +10,9 @@ const COUNTDOWN_CHOICES = [3, 5] as const;
 
 export function Home() {
   const { route } = useLocation();
+  useEffect(() => {
+    disposePerception();
+  }, []);
   return (
     <main class="page">
       <h1>Photobooth</h1>

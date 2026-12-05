@@ -20,6 +20,10 @@
   "include": [
     "src/core/camera/capture.worker.ts",
     "src/core/camera/captureShared.ts",
-    "src/core/camera/captureConstants.ts"
+    "src/core/camera/captureConstants.ts",
+    "src/core/perception/perception.worker.ts",
+    "src/core/perception/scoring.ts",
+    "src/core/perception/sharpness.ts",
+    "src/core/perception/types.ts"
   ]
 }

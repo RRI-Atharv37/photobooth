@@ -7,6 +7,7 @@ export interface EncodeResponse {
   id: number;
   jpeg: Blob;
   thumb: ImageBitmap;
+  scoreFrame: ImageBitmap;
   width: number;
   height: number;
   encodeMs: number;

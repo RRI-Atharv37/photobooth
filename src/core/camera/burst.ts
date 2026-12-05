@@ -8,6 +8,8 @@ export interface BurstFrame {
   t: number;
   jpeg: Blob;
   thumb: ImageBitmap;
+  /** Transferred to perception for scoring, then null. */
+  scoreFrame: ImageBitmap | null;
   width: number;
   height: number;
 }

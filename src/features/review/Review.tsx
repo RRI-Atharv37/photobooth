@@ -6,6 +6,7 @@ import { renderPrintSheet } from '../../core/strip/printSheet';
 import { debugEnabled } from '../../debug/log';
 import { Button } from '../common/Button';
 import { disposeShoot, retakeIndex, shoot } from '../booth/shootSession';
+import { BurstPicker } from './BurstPicker';
 import { CustomisePanel } from './CustomisePanel';
 import { createStripSession, type StripSession } from './stripSession';
 
@@ -24,6 +25,7 @@ export function Review() {
   const sessionRef = useRef<StripSession | null>(null);
   const [rendered, setRendered] = useState(false);
   const [renderMs, setRenderMs] = useState('');
+  const [pickerIndex, setPickerIndex] = useState<number | null>(null);
 
   useEffect(() => {
     if (!ready) route('/', true);
@@ -90,6 +92,16 @@ export function Review() {
     );
   };
 
+  const pickFrame = (slotIndex: number, selectedIndex: number) => {
+    shoot.value = {
+      ...state,
+      slots: state.slots.map((slot, i) => (i === slotIndex ? { ...slot, selectedIndex } : slot)),
+    };
+    setPickerIndex(null);
+  };
+
+  const pickerSlot = pickerIndex === null ? undefined : state.slots[pickerIndex];
+
   const retake = (index: number) => {
     retakeIndex.value = index;
     route('/booth');
@@ -115,6 +127,16 @@ export function Review() {
               class="strip-preview__slot"
               style={`left:${String((rect.x / template.widthPx) * 100)}%;top:${String((rect.y / template.heightPx) * 100)}%;width:${String((rect.w / template.widthPx) * 100)}%;height:${String((rect.h / template.heightPx) * 100)}%`}
             >
+              <button
+                type="button"
+                class="strip-preview__retake"
+                onClick={() => {
+                  setPickerIndex(i);
+                }}
+              >
+                Frames
+                <span class="visually-hidden"> for shot {i + 1}</span>
+              </button>
               <button
                 type="button"
                 class="strip-preview__retake"
@@ -163,6 +185,19 @@ export function Review() {
           Shoot again
         </Button>
       </div>
+      {pickerIndex !== null && pickerSlot && (
+        <BurstPicker
+          slot={pickerSlot}
+          slotNumber={pickerIndex + 1}
+          mirror={design.mirror}
+          onPick={(index) => {
+            pickFrame(pickerIndex, index);
+          }}
+          onClose={() => {
+            setPickerIndex(null);
+          }}
+        />
+      )}
     </main>
   );
 }

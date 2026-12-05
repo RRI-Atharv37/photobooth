@@ -5,6 +5,7 @@ import { formatDateText } from '../core/strip/dateStamp';
 import { FRAME_COLORS } from '../core/strip/frames';
 import { layoutTemplate, TEMPLATE_ORDER, type SoloTemplateId } from '../core/strip/templates';
 import type { StripDesign } from '../core/strip/types';
+import type { PerceptionStatus } from '../core/perception/types';
 import { randomSeed } from '../lib/random';
 
 export interface Settings {
@@ -62,6 +63,9 @@ export const settings = signal<Settings>(loadSettings());
 effect(() => {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(settings.value));
 });
+
+/** Null until the booth creates the perception worker. */
+export const perceptionStatus = signal<PerceptionStatus | null>(null);
 
 export const design = signal<StripDesign | null>(null);
 export const shotAt = signal(new Date());

@@ -1,5 +1,6 @@
 import { settings } from '../../app/stores';
 import { Button } from '../common/Button';
+import { showFramingGuide } from './perceptionSession';
 import { cancelRetake, cancelShoot, shoot } from './shootSession';
 
 interface BoothHudProps {
@@ -42,6 +43,16 @@ export function BoothHud({ retaking, onStart, onBack }: BoothHudProps) {
           </button>
         ))}
       </div>
+      <button
+        type="button"
+        class="booth-hud__choice"
+        aria-pressed={showFramingGuide.value}
+        onClick={() => {
+          showFramingGuide.value = !showFramingGuide.value;
+        }}
+      >
+        Guide
+      </button>
       <Button onClick={onStart}>{retaking ? 'Retake' : 'Start'}</Button>
       {retaking && (
         <Button variant="ghost" onClick={onBack}>

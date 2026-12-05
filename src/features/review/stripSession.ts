@@ -1,4 +1,5 @@
-import { LookRenderer, coverCrop } from '../../core/look/renderer';
+import { LookRenderer } from '../../core/look/renderer';
+import { faceAwareCrop } from '../../core/perception/framing';
 import { renderStrip } from '../../core/strip/renderStrip';
 import type { SlotContent, StripDesign } from '../../core/strip/types';
 import type { SlotCapture } from '../booth/shootSession';
@@ -38,7 +39,12 @@ export function createStripSession(): StripSession {
       contents.push({
         source,
         params: {
-          crop: coverCrop(source.width, source.height, spec.rect.w, spec.rect.h),
+          crop: faceAwareCrop(
+            slot.faces[slot.selectedIndex] ?? [],
+            source.width,
+            source.height,
+            spec.rect.w / spec.rect.h,
+          ),
           mirror: design.mirror,
           exposureGain: 1,
           grainSeed: design.seed + i * 1009,

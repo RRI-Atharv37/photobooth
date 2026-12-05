@@ -1,4 +1,4 @@
-import { BURST_JPEG_QUALITY, THUMB_LONG_EDGE } from './captureConstants';
+import { BURST_JPEG_QUALITY, SCORE_LONG_EDGE, THUMB_LONG_EDGE } from './captureConstants';
 import { fitLongEdge, type EncodeRequest, type EncodeResponse } from './captureShared';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -20,15 +20,22 @@ self.onmessage = async (event: MessageEvent<EncodeRequest>) => {
     resizeHeight: size.height,
     resizeQuality: 'medium',
   });
+  const scoreSize = fitLongEdge(width, height, SCORE_LONG_EDGE);
+  const scoreFrame = await createImageBitmap(bitmap, {
+    resizeWidth: scoreSize.width,
+    resizeHeight: scoreSize.height,
+    resizeQuality: 'medium',
+  });
   bitmap.close();
 
   const response: EncodeResponse = {
     id,
     jpeg,
     thumb,
+    scoreFrame,
     width,
     height,
     encodeMs: performance.now() - started,
   };
-  self.postMessage(response, [thumb]);
+  self.postMessage(response, [thumb, scoreFrame]);
 };

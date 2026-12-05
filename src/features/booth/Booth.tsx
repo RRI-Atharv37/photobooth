@@ -4,13 +4,16 @@ import { CaptureEncoder } from '../../core/camera/burst';
 import { CameraOpenError, openCamera, type CameraHandle } from '../../core/camera/camera';
 import { createFrameClock, type FrameClock } from '../../core/camera/frameClock';
 import { createRollingBuffer, type RollingBuffer } from '../../core/camera/rollingBuffer';
-import { settings } from '../../app/stores';
+import { perceptionStatus, settings } from '../../app/stores';
+import { getPerception, startPreviewTracking } from './perceptionSession';
 import { layoutTemplate } from '../../core/strip/templates';
 import { PerfHud } from '../../debug/PerfHud';
 import { ErrorScreen, type ErrorKind } from '../common/ErrorScreen';
 import { BoothHud } from './BoothHud';
 import { previewStats, startPreview, type PreviewStatus } from './previewSession';
 import { Countdown } from './Countdown';
+import { FramingGuide } from './FramingGuide';
+import { PerceptionNotices } from './PerceptionNotices';
 import { FlashOverlay } from './FlashOverlay';
 import {
   disposeShoot,
@@ -108,7 +111,12 @@ export default function Booth() {
     const { buffer } = state;
     const timer = setInterval(() => {
       const { tier, halation } = previewStats.peek();
+      const { trackMs, scoreMs } = getPerception().stats;
+      const status = perceptionStatus.peek();
       setExtra({
+        track: `${trackMs.toFixed(0)} ms`,
+        score: `${scoreMs.toFixed(0)} ms`,
+        delegate: status === null ? '-' : status.ok ? status.delegate : 'off',
         tier: String(tier),
         halation,
         buffer: `${(buffer.bytesEstimate / 1e6).toFixed(1)} MB`,
@@ -126,6 +134,14 @@ export default function Booth() {
     return startPreview(canvas, state.video, state.clock, setGlStatus);
   }, [state]);
 
+  useEffect(() => {
+    if (state.status !== 'live') return;
+    return startPreviewTracking(state.video, () => {
+      const { phase: current } = shoot.peek();
+      return current === 'capturing' || current === 'scoring';
+    });
+  }, [state]);
+
   const retry = () => {
     setAttempt((n) => n + 1);
   };
@@ -136,7 +152,7 @@ export default function Booth() {
       <canvas key={attempt} ref={canvasRef} class="booth__canvas" />
       {glStatus === 'restoring' && (
         <p class="booth__notice" role="status">
-          Restoring graphics�
+          Restoring graphics...
         </p>
       )}
       {glStatus === 'unsupported' && (
@@ -149,6 +165,12 @@ export default function Booth() {
       )}
       {state.status === 'live' && glStatus !== 'unsupported' && (
         <>
+          <FramingGuide
+            video={state.video}
+            mirror={settings.value.mirror}
+            slotAspect={layoutTemplate(settings.value.templateId).slots[0]?.aspect ?? 1}
+          />
+          <PerceptionNotices />
           <PerfHud clock={state.clock} extra={extra} />
           <Countdown />
           <BoothHud

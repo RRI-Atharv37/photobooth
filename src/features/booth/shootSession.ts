@@ -6,11 +6,20 @@ import { fireFlash } from '../../core/camera/flash';
 import type { FrameClock } from '../../core/camera/frameClock';
 import type { ClipFrame, RollingBuffer } from '../../core/camera/rollingBuffer';
 import { beep, shutter, unlockAudio } from '../../core/camera/sounds';
+import { bestIndex, centreWeightedScores } from '../../core/perception/scoring';
+import type { BurstScore, FaceObservation } from '../../core/perception/types';
+import { getPerception } from './perceptionSession';
 
-export interface SlotCapture {
+interface RawCapture {
   burst: BurstFrame[];
-  selectedIndex: number;
   clip: ClipFrame[];
+}
+
+export interface SlotCapture extends RawCapture {
+  selectedIndex: number;
+  bestIndex: number;
+  scores: BurstScore[];
+  faces: FaceObservation[][];
 }
 
 export type ShootPhase = 'idle' | 'countdown' | 'capturing' | 'scoring' | 'done' | 'error';
@@ -37,9 +46,6 @@ const idleState: ShootState = {
   slots: [],
 };
 
-// Sprint 06 replaces this with the scored pick.
-const PLACEHOLDER_SELECTED_INDEX = 3;
-
 export const shoot = signal<ShootState>(idleState);
 
 /** Set by Review when it sends the user back to the booth for a single slot. */
@@ -47,11 +53,35 @@ export const retakeIndex = signal<number | null>(null);
 
 let runId = 0;
 
-function closeSlots(slots: SlotCapture[]): void {
+function closeSlots(slots: RawCapture[]): void {
   for (const slot of slots) {
-    for (const frame of slot.burst) frame.thumb.close();
+    for (const frame of slot.burst) {
+      frame.thumb.close();
+      frame.scoreFrame?.close();
+    }
     for (const frame of slot.clip) frame.bitmap.close();
   }
+}
+
+async function scoreSlot(raw: RawCapture): Promise<SlotCapture> {
+  const perception = getPerception();
+  const status = await perception.ready;
+  const frames = raw.burst.flatMap((f) => (f.scoreFrame ? [f.scoreFrame] : []));
+  for (const frame of raw.burst) frame.scoreFrame = null;
+
+  let scores = centreWeightedScores(raw.burst.length);
+  let faces: FaceObservation[][] = raw.burst.map(() => []);
+  if (status.ok) {
+    try {
+      ({ scores, faces } = await perception.scoreBurst(frames));
+    } catch {
+      // A worker failure mid-session degrades to centre-weighted picking instead of losing the shoot.
+    }
+  } else {
+    for (const frame of frames) frame.close();
+  }
+  const best = bestIndex(scores);
+  return { ...raw, selectedIndex: best, bestIndex: best, scores, faces };
 }
 
 function sleep(ms: number): Promise<void> {
@@ -71,7 +101,7 @@ async function captureSlot(
   source: CaptureSource,
   id: number,
   mediaTime: () => number,
-): Promise<SlotCapture | null> {
+): Promise<RawCapture | null> {
   const countdownSec = settings.peek().countdownSec;
   for (let left = countdownSec; left >= 1; left--) {
     shoot.value = { ...shoot.value, phase: 'countdown', slotIndex, countdownLeft: left };
@@ -90,44 +120,64 @@ async function captureSlot(
     captureBurst(source.video, source.clock, shutterT),
     source.buffer.window(shutterT - CLIP_BEFORE_MS, shutterT + CLIP_AFTER_MS),
   ]);
-  const slot: SlotCapture = { burst, selectedIndex: PLACEHOLDER_SELECTED_INDEX, clip };
+  const raw = { burst, clip };
   if (id !== runId) {
-    closeSlots([slot]);
+    closeSlots([raw]);
     return null;
   }
-  return slot;
+  return raw;
 }
 
 async function runShoot(slotsTotal: number, source: CaptureSource, id: number): Promise<void> {
   const time = trackMediaTime(source.clock);
-  const slots: SlotCapture[] = [];
+  const results: (SlotCapture | undefined)[] = [];
+  const scoring: Promise<void>[] = [];
 
   try {
     for (let slotIndex = 0; slotIndex < slotsTotal; slotIndex++) {
-      const slot = await captureSlot(slotIndex, source, id, time.now);
-      if (!slot) return;
-      shoot.value = { ...shoot.value, phase: 'scoring' };
-      slots.push(slot);
-      shoot.value = { ...shoot.value, slots: [...slots] };
+      const raw = await captureSlot(slotIndex, source, id, time.now);
+      if (!raw) return;
+      // Scoring overlaps the next countdown; the index is fixed at shutter time.
+      scoring.push(
+        scoreSlot(raw).then((slot) => {
+          if (id === runId) results[slotIndex] = slot;
+          else closeSlots([slot]);
+        }),
+      );
     }
+    shoot.value = { ...shoot.value, phase: 'scoring' };
+    await Promise.all(scoring);
+    if (id !== runId) return;
     design.value = createDesign();
-    shoot.value = { ...shoot.value, phase: 'done', countdownLeft: 0 };
+    shoot.value = {
+      ...shoot.value,
+      phase: 'done',
+      countdownLeft: 0,
+      slots: results.filter((slot) => slot !== undefined),
+    };
   } catch (err) {
     if (id === runId) {
-      closeSlots(slots);
+      runId += 1;
       shoot.value = { ...idleState, phase: 'error' };
     }
     throw err;
   } finally {
     time.stop();
+    if (id !== runId) closeSlots(results.filter((slot) => slot !== undefined));
   }
 }
 
 async function runRetake(index: number, source: CaptureSource, id: number): Promise<void> {
   const time = trackMediaTime(source.clock);
   try {
-    const slot = await captureSlot(index, source, id, time.now);
-    if (!slot) return;
+    const raw = await captureSlot(index, source, id, time.now);
+    if (!raw) return;
+    shoot.value = { ...shoot.value, phase: 'scoring' };
+    const slot = await scoreSlot(raw);
+    if (id !== runId) {
+      closeSlots([slot]);
+      return;
+    }
     const current = shoot.peek();
     const previous = current.slots[index];
     if (previous) closeSlots([previous]);
