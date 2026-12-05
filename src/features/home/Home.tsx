@@ -2,6 +2,7 @@ import { useLocation } from 'preact-iso';
 import { settings } from '../../app/stores';
 import { Button } from '../common/Button';
 import { LookPicker } from './LookPicker';
+import { TemplatePicker } from './TemplatePicker';
 
 const COUNTDOWN_CHOICES = [3, 5] as const;
 
@@ -14,6 +15,7 @@ export function Home() {
       <p class="page__note">
         Your camera stays on your device. Nothing is uploaded unless you choose to share a strip.
       </p>
+      <TemplatePicker />
       <LookPicker />
       <div class="home__countdown" role="group" aria-label="Countdown length">
         {COUNTDOWN_CHOICES.map((sec) => (

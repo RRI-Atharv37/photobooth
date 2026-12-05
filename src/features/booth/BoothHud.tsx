@@ -1,21 +1,23 @@
 import { settings } from '../../app/stores';
 import { Button } from '../common/Button';
-import { cancelShoot, shoot } from './shootSession';
+import { cancelRetake, cancelShoot, shoot } from './shootSession';
 
 interface BoothHudProps {
+  retaking: boolean;
   onStart: () => void;
+  onBack: () => void;
 }
 
 const COUNTDOWN_CHOICES = [3, 5] as const;
 
-export function BoothHud({ onStart }: BoothHudProps) {
+export function BoothHud({ retaking, onStart, onBack }: BoothHudProps) {
   const { phase } = shoot.value;
   const running = phase === 'countdown' || phase === 'capturing' || phase === 'scoring';
 
   if (running) {
     return (
       <div class="booth-hud">
-        <Button variant="ghost" onClick={cancelShoot}>
+        <Button variant="ghost" onClick={retaking ? cancelRetake : cancelShoot}>
           Cancel
         </Button>
       </div>
@@ -40,7 +42,12 @@ export function BoothHud({ onStart }: BoothHudProps) {
           </button>
         ))}
       </div>
-      <Button onClick={onStart}>Start</Button>
+      <Button onClick={onStart}>{retaking ? 'Retake' : 'Start'}</Button>
+      {retaking && (
+        <Button variant="ghost" onClick={onBack}>
+          Back to review
+        </Button>
+      )}
     </div>
   );
 }

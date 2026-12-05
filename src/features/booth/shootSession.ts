@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import { settings } from '../../app/stores';
+import { createDesign, design, settings } from '../../app/stores';
 import { captureBurst, CaptureEncoder, type BurstFrame } from '../../core/camera/burst';
 import { CLIP_AFTER_MS, CLIP_BEFORE_MS } from '../../core/camera/captureConstants';
 import { fireFlash } from '../../core/camera/flash';
@@ -42,6 +42,9 @@ const PLACEHOLDER_SELECTED_INDEX = 3;
 
 export const shoot = signal<ShootState>(idleState);
 
+/** Set by Review when it sends the user back to the booth for a single slot. */
+export const retakeIndex = signal<number | null>(null);
+
 let runId = 0;
 
 function closeSlots(slots: SlotCapture[]): void {
@@ -55,43 +58,59 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function runShoot(slotsTotal: number, source: CaptureSource, id: number): Promise<void> {
-  let latestMediaT = 0;
-  const offClock = source.clock.onFrame((_now, mediaT) => {
-    latestMediaT = mediaT;
+function trackMediaTime(clock: FrameClock): { now: () => number; stop: () => void } {
+  let latest = 0;
+  const stop = clock.onFrame((_now, mediaT) => {
+    latest = mediaT;
   });
+  return { now: () => latest, stop };
+}
+
+async function captureSlot(
+  slotIndex: number,
+  source: CaptureSource,
+  id: number,
+  mediaTime: () => number,
+): Promise<SlotCapture | null> {
+  const countdownSec = settings.peek().countdownSec;
+  for (let left = countdownSec; left >= 1; left--) {
+    shoot.value = { ...shoot.value, phase: 'countdown', slotIndex, countdownLeft: left };
+    beep(false);
+    await sleep(1000);
+    if (id !== runId) return null;
+  }
+  shoot.value = { ...shoot.value, phase: 'countdown', slotIndex, countdownLeft: 0 };
+  beep(true);
+
+  const shutterT = mediaTime();
+  shoot.value = { ...shoot.value, phase: 'capturing' };
+  shutter();
+  fireFlash(settings.peek().flash);
+  const [burst, clip] = await Promise.all([
+    captureBurst(source.video, source.clock, shutterT),
+    source.buffer.window(shutterT - CLIP_BEFORE_MS, shutterT + CLIP_AFTER_MS),
+  ]);
+  const slot: SlotCapture = { burst, selectedIndex: PLACEHOLDER_SELECTED_INDEX, clip };
+  if (id !== runId) {
+    closeSlots([slot]);
+    return null;
+  }
+  return slot;
+}
+
+async function runShoot(slotsTotal: number, source: CaptureSource, id: number): Promise<void> {
+  const time = trackMediaTime(source.clock);
   const slots: SlotCapture[] = [];
 
   try {
     for (let slotIndex = 0; slotIndex < slotsTotal; slotIndex++) {
-      const countdownSec = settings.peek().countdownSec;
-      for (let left = countdownSec; left >= 1; left--) {
-        shoot.value = { ...shoot.value, phase: 'countdown', slotIndex, countdownLeft: left };
-        beep(false);
-        await sleep(1000);
-        if (id !== runId) return;
-      }
-      shoot.value = { ...shoot.value, phase: 'countdown', slotIndex, countdownLeft: 0 };
-      beep(true);
-
-      const shutterT = latestMediaT;
-      shoot.value = { ...shoot.value, phase: 'capturing' };
-      shutter();
-      fireFlash(settings.peek().flash);
-      const [burst, clip] = await Promise.all([
-        captureBurst(source.video, source.clock, shutterT),
-        source.buffer.window(shutterT - CLIP_BEFORE_MS, shutterT + CLIP_AFTER_MS),
-      ]);
-      const slot: SlotCapture = { burst, selectedIndex: PLACEHOLDER_SELECTED_INDEX, clip };
-      if (id !== runId) {
-        closeSlots([slot]);
-        return;
-      }
-
+      const slot = await captureSlot(slotIndex, source, id, time.now);
+      if (!slot) return;
       shoot.value = { ...shoot.value, phase: 'scoring' };
       slots.push(slot);
       shoot.value = { ...shoot.value, slots: [...slots] };
     }
+    design.value = createDesign();
     shoot.value = { ...shoot.value, phase: 'done', countdownLeft: 0 };
   } catch (err) {
     if (id === runId) {
@@ -100,21 +119,61 @@ async function runShoot(slotsTotal: number, source: CaptureSource, id: number): 
     }
     throw err;
   } finally {
-    offClock();
+    time.stop();
+  }
+}
+
+async function runRetake(index: number, source: CaptureSource, id: number): Promise<void> {
+  const time = trackMediaTime(source.clock);
+  try {
+    const slot = await captureSlot(index, source, id, time.now);
+    if (!slot) return;
+    const current = shoot.peek();
+    const previous = current.slots[index];
+    if (previous) closeSlots([previous]);
+    shoot.value = {
+      ...current,
+      phase: 'done',
+      countdownLeft: 0,
+      slots: current.slots.map((existing, i) => (i === index ? slot : existing)),
+    };
+  } catch (err) {
+    if (id === runId) {
+      closeSlots(shoot.peek().slots);
+      design.value = null;
+      shoot.value = { ...idleState, phase: 'error' };
+    }
+    throw err;
+  } finally {
+    time.stop();
   }
 }
 
 export function startShoot(slotsTotal: number, source: CaptureSource): void {
   closeSlots(shoot.peek().slots);
+  design.value = null;
   runId += 1;
   unlockAudio();
   shoot.value = { ...idleState, phase: 'countdown', slotsTotal, countdownLeft: 0 };
   void runShoot(slotsTotal, source, runId);
 }
 
+export function startRetake(index: number, source: CaptureSource): void {
+  runId += 1;
+  unlockAudio();
+  shoot.value = { ...shoot.peek(), phase: 'countdown', slotIndex: index, countdownLeft: 0 };
+  void runRetake(index, source, runId);
+}
+
+export function cancelRetake(): void {
+  runId += 1;
+  shoot.value = { ...shoot.peek(), phase: 'done', countdownLeft: 0 };
+}
+
 export function cancelShoot(): void {
   runId += 1;
   closeSlots(shoot.peek().slots);
+  design.value = null;
   shoot.value = idleState;
 }
 

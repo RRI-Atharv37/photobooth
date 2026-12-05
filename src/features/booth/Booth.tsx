@@ -4,15 +4,23 @@ import { CaptureEncoder } from '../../core/camera/burst';
 import { CameraOpenError, openCamera, type CameraHandle } from '../../core/camera/camera';
 import { createFrameClock, type FrameClock } from '../../core/camera/frameClock';
 import { createRollingBuffer, type RollingBuffer } from '../../core/camera/rollingBuffer';
+import { settings } from '../../app/stores';
+import { layoutTemplate } from '../../core/strip/templates';
 import { PerfHud } from '../../debug/PerfHud';
 import { ErrorScreen, type ErrorKind } from '../common/ErrorScreen';
 import { BoothHud } from './BoothHud';
 import { previewStats, startPreview, type PreviewStatus } from './previewSession';
 import { Countdown } from './Countdown';
 import { FlashOverlay } from './FlashOverlay';
-import { disposeShoot, releaseCapture, shoot, startShoot } from './shootSession';
+import {
+  disposeShoot,
+  releaseCapture,
+  retakeIndex,
+  shoot,
+  startRetake,
+  startShoot,
+} from './shootSession';
 
-const SLOTS_PER_STRIP = 4;
 const HUD_REFRESH_MS = 500;
 
 type BoothState =
@@ -28,11 +36,15 @@ export default function Booth() {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const previousPhase = useRef(shoot.peek().phase);
+  const retakeRef = useRef(retakeIndex.peek());
   const { route } = useLocation();
   const phase = shoot.value.phase;
 
   useEffect(() => {
-    disposeShoot();
+    if (retakeRef.current === null) disposeShoot();
+    return () => {
+      retakeIndex.value = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -140,8 +152,14 @@ export default function Booth() {
           <PerfHud clock={state.clock} extra={extra} />
           <Countdown />
           <BoothHud
+            retaking={retakeRef.current !== null}
             onStart={() => {
-              startShoot(SLOTS_PER_STRIP, state);
+              if (retakeRef.current === null) {
+                startShoot(layoutTemplate(settings.peek().templateId).slots.length, state);
+              } else startRetake(retakeRef.current, state);
+            }}
+            onBack={() => {
+              route('/review');
             }}
           />
         </>
