@@ -1,2 +1,13 @@
+node_modules/
+dist/
+.env.local
+.env*.local
+public/mediapipe/
+public/models/
 .project/
 CLAUDE.md
+*.webm
+*.mp4
+recordings/
+supabase/.temp/
+.DS_Store
