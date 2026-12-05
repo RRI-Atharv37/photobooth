@@ -1,8 +1,12 @@
 import { lazy, Route, Router } from 'preact-iso';
+import { debugEnabled } from '../debug/log';
 import { Home } from '../features/home/Home';
 import { Review } from '../features/review/Review';
 
 const Booth = lazy(() => import('../features/booth/Booth'));
+const EvalPage = lazy(() => import('../debug/EvalPage'));
+
+const devRoutes = debugEnabled ? [<Route key="eval" path="/dev/eval" component={EvalPage} />] : [];
 
 function NotFound() {
   return (
@@ -21,6 +25,7 @@ export function AppRoutes() {
       <Route path="/" component={Home} />
       <Route path="/booth" component={Booth} />
       <Route path="/review" component={Review} />
+      {devRoutes}
       <Route default component={NotFound} />
     </Router>
   );

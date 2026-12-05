@@ -6,9 +6,10 @@ import { fireFlash } from '../../core/camera/flash';
 import type { FrameClock } from '../../core/camera/frameClock';
 import type { ClipFrame, RollingBuffer } from '../../core/camera/rollingBuffer';
 import { beep, shutter, unlockAudio } from '../../core/camera/sounds';
+import { createAutoShutter } from '../../core/perception/autoShutter';
 import { bestIndex, centreWeightedScores } from '../../core/perception/scoring';
 import type { BurstScore, FaceObservation } from '../../core/perception/types';
-import { getPerception } from './perceptionSession';
+import { getPerception, liveFaces } from './perceptionSession';
 
 interface RawCapture {
   burst: BurstFrame[];
@@ -37,6 +38,12 @@ export interface CaptureSource {
   clock: FrameClock;
   buffer: RollingBuffer;
 }
+
+const AUTO_MIN_ELAPSED_MS = 1000;
+const AUTO_TICK_MS = 50;
+const AUTO_BADGE_MS = 1000;
+
+export const autoBadge = signal(false);
 
 const idleState: ShootState = {
   phase: 'idle',
@@ -96,22 +103,57 @@ function trackMediaTime(clock: FrameClock): { now: () => number; stop: () => voi
   return { now: () => latest, stop };
 }
 
+/** Counts down to zero, or ends early when auto-shutter sees everyone smiling. False if cancelled. */
+async function runCountdown(slotIndex: number, id: number): Promise<boolean> {
+  const countdownSec = settings.peek().countdownSec;
+  const auto = settings.peek().autoShutter ? createAutoShutter() : null;
+  const started = performance.now();
+  const outcome = { fired: false };
+  const hasFired = () => outcome.fired;
+  let skipFirst = true;
+  const stopFaces = auto
+    ? liveFaces.subscribe((faces) => {
+        // subscribe replays the current value, which predates this countdown.
+        if (skipFirst) {
+          skipFirst = false;
+          return;
+        }
+        const now = performance.now();
+        if (auto.push(faces, now) && now - started >= AUTO_MIN_ELAPSED_MS) outcome.fired = true;
+      })
+    : null;
+  try {
+    for (let left = countdownSec; left >= 1 && !hasFired(); left--) {
+      shoot.value = { ...shoot.value, phase: 'countdown', slotIndex, countdownLeft: left };
+      beep(false);
+      const tickEnd = started + (countdownSec - left + 1) * 1000;
+      while (!hasFired() && performance.now() < tickEnd) {
+        await sleep(Math.min(AUTO_TICK_MS, Math.max(1, tickEnd - performance.now())));
+        if (id !== runId) return false;
+      }
+    }
+  } finally {
+    stopFaces?.();
+  }
+  if (outcome.fired) {
+    autoBadge.value = true;
+    setTimeout(() => {
+      autoBadge.value = false;
+    }, AUTO_BADGE_MS);
+  }
+  shoot.value = { ...shoot.value, phase: 'countdown', slotIndex, countdownLeft: 0 };
+  beep(true);
+  return true;
+}
+
 async function captureSlot(
   slotIndex: number,
   source: CaptureSource,
   id: number,
   mediaTime: () => number,
 ): Promise<RawCapture | null> {
-  const countdownSec = settings.peek().countdownSec;
-  for (let left = countdownSec; left >= 1; left--) {
-    shoot.value = { ...shoot.value, phase: 'countdown', slotIndex, countdownLeft: left };
-    beep(false);
-    await sleep(1000);
-    if (id !== runId) return null;
-  }
-  shoot.value = { ...shoot.value, phase: 'countdown', slotIndex, countdownLeft: 0 };
-  beep(true);
-
+  const completed = await runCountdown(slotIndex, id);
+  if (!completed) return null;
   const shutterT = mediaTime();
   shoot.value = { ...shoot.value, phase: 'capturing' };
   shutter();

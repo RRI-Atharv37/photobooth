@@ -53,6 +53,17 @@ export function BoothHud({ retaking, onStart, onBack }: BoothHudProps) {
       >
         Guide
       </button>
+      <button
+        type="button"
+        class="booth-hud__choice"
+        title="Auto-shutter: fire when everyone's smiling"
+        aria-pressed={settings.value.autoShutter}
+        onClick={() => {
+          settings.value = { ...settings.value, autoShutter: !settings.value.autoShutter };
+        }}
+      >
+        Auto-shutter
+      </button>
       <Button onClick={onStart}>{retaking ? 'Retake' : 'Start'}</Button>
       {retaking && (
         <Button variant="ghost" onClick={onBack}>

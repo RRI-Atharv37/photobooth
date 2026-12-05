@@ -37,6 +37,16 @@ export function Home() {
           </button>
         ))}
       </div>
+      <button
+        type="button"
+        class="review__look"
+        aria-pressed={settings.value.autoShutter}
+        onClick={() => {
+          settings.value = { ...settings.value, autoShutter: !settings.value.autoShutter };
+        }}
+      >
+        Auto-shutter: fire when everyone's smiling
+      </button>
       <Button
         onClick={() => {
           route('/booth');

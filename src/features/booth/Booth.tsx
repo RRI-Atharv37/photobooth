@@ -31,7 +31,7 @@ type BoothState =
   | { status: 'live'; video: HTMLVideoElement; clock: FrameClock; buffer: RollingBuffer }
   | { status: 'error'; kind: ErrorKind };
 
-export default function Booth() {
+export default function Booth({ onFinished }: { onFinished?: () => void }) {
   const [state, setState] = useState<BoothState>({ status: 'opening' });
   const [attempt, setAttempt] = useState(0);
   const [extra, setExtra] = useState<Record<string, string>>({});
@@ -51,9 +51,12 @@ export default function Booth() {
   }, []);
 
   useEffect(() => {
-    if (phase === 'done' && previousPhase.current !== 'done') route('/review');
+    if (phase === 'done' && previousPhase.current !== 'done') {
+      if (onFinished) onFinished();
+      else route('/review');
+    }
     previousPhase.current = phase;
-  }, [phase, route]);
+  }, [phase, route, onFinished]);
 
   useEffect(() => {
     const stage = stageRef.current;

@@ -34,8 +34,12 @@ export function unionBox(faces: FaceObservation[]): FaceBox {
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-function eyesOpen(face: FaceObservation): number {
+export function eyesOpen(face: FaceObservation): number {
   return 1 - smoothstep(0.3, 0.55, Math.max(face.blinkL, face.blinkR));
+}
+
+export function smileScore(face: FaceObservation): number {
+  return clamp((face.smileL + face.smileR) / 2 / 0.6, 0, 1);
 }
 
 function framingScore(faces: FaceObservation[]): number {
@@ -109,9 +113,7 @@ export function scoreBurstFrames(frames: FrameMeasure[]): BurstScore[] {
       };
     }
     const eyesMin = Math.min(...faces.map(eyesOpen));
-    const smile =
-      faces.reduce((sum, f) => sum + clamp((f.smileL + f.smileR) / 2 / 0.6, 0, 1), 0) /
-      faces.length;
+    const smile = faces.reduce((sum, f) => sum + smileScore(f), 0) / faces.length;
     const sharpness = sharp[index] ?? 0;
     const framing = framingScore(faces);
     const exposure = exposureScore(stats);

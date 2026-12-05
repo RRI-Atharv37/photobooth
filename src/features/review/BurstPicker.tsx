@@ -12,7 +12,7 @@ interface BurstPickerProps {
 
 const EYES_CLOSED_BELOW = 0.5;
 
-function ThumbCanvas({ bitmap, mirror }: { bitmap: ImageBitmap; mirror: boolean }) {
+export function ThumbCanvas({ bitmap, mirror }: { bitmap: ImageBitmap; mirror: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     ref.current?.getContext('2d')?.drawImage(bitmap, 0, 0);
